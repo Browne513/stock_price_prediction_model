@@ -1,0 +1,87 @@
+# IN400M5 Artificial Intelligence and Machine Learning Case Studies
+# Part 2: Stock Market Forecasting with ARIMA
+# Eric S. Brown
+
+# Install and Load Packages
+packages <- c("forecast", "quantmod", "tseries", "timeSeries", "xts")
+installed_packages <- packages %in% rownames(installed.packages())
+if (any(installed_packages == FALSE)) {
+  install.packages(packages[!installed_packages])
+}
+invisible(lapply(packages, library, character.only = TRUE))
+
+# Declare Variables
+NameOfStock <- "MSFT"   # Example: Microsoft
+StartDate <- "2020-01-01"
+EndDate <- "2020-12-31"
+
+# Pull Data from Yahoo Finance
+Stock_Data <- getSymbols(NameOfStock, src = "yahoo",
+                         from = StartDate, to = EndDate,
+                         auto.assign = FALSE)
+summary(Stock_Data)
+
+# Clean Data
+Stock_Data <- na.omit(Stock_Data)
+summary(Stock_Data)
+
+# Plot Chart
+barChart(Stock_Data, theme = chartTheme("black"), name = NameOfStock)
+
+# Select Close Price Series
+close_price <- Stock_Data[,4]   # 4th column is Close
+summary(close_price)
+
+# Decomposition
+Stock_Data.ts <- ts(close_price, start = c(2020, 1), frequency = 120)
+Stock_Data.de <- decompose(Stock_Data.ts)
+plot(Stock_Data.de)
+
+# Transformations (Log and Square Root)
+close_price_log <- log(close_price)
+plot(close_price_log, type = "l", xlab = "Time",
+     ylab = "Log(Close Price)", main = "Logarithmic Close Price Returns")
+
+close_price_sqrt <- sqrt(close_price)
+plot(close_price_sqrt, type = "l", xlab = "Time",
+     ylab = "Sqrt(Close Price)", main = "Square Root of Close Price Returns")
+
+# Differencing for Stationarity
+close_price_log_diff <- diff(log(close_price), lag = 1)
+close_price_log_diff <- close_price_log_diff[!is.na(close_price_log_diff)]
+plot(close_price_log_diff, type = "l", xlab = "Time",
+     ylab = "Log(Close Price)", main = "Difference of Log Close Price Returns")
+
+close_price_sqrt_diff <- diff(sqrt(close_price), lag = 1)
+close_price_sqrt_diff <- close_price_sqrt_diff[!is.na(close_price_sqrt_diff)]
+plot(close_price_sqrt_diff, type = "l", xlab = "Time",
+     ylab = "Sqrt(Close Price)", main = "Difference of Square Root Close Price Returns")
+
+# Augmented Dickey-Fuller Test
+print(adf.test(close_price_log))
+print(adf.test(close_price_sqrt))
+print(adf.test(close_price_log_diff))
+print(adf.test(close_price_sqrt_diff))
+
+# ACF and PACF Plots
+par(mfrow = c(1,2))
+acf(close_price_log, main = "ACF Plot (Log)", lag.max = 100)
+pacf(close_price_log, main = "PACF Plot (Log)", lag.max = 100)
+
+par(mfrow = c(1,2))
+acf(close_price_sqrt, main = "ACF Plot (Sqrt)", lag.max = 100)
+pacf(close_price_sqrt, main = "PACF Plot (Sqrt)", lag.max = 100)
+
+# Fit ARIMA Model
+fit <- arima(close_price_log_diff, order = c(2,0,2), include.mean = FALSE)
+summary(fit)
+
+# Forecast
+arima.forecast <- forecast(fit, h = 10, level = 0.99)
+summary(arima.forecast)
+plot(arima.forecast, main = "ARIMA Forecast")
+
+# Residual Diagnostics
+Box.test(fit$residuals, lag = 1, type = "Ljung-Box")
+acf(fit$residuals, main = "Residuals ACF Plot")
+
